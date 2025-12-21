@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============== Users & Auth ==============
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships  WorkspaceMember[]
+  pages        Page[]
+  blocks       Block[]
+  comments     Comment[]
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ============== Workspaces ==============
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  icon      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members WorkspaceMember[]
+  pages   Page[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        Role     @default(MEMBER)
+  joinedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+// ============== Pages ==============
+model Page {
+  id          String    @id @default(cuid())
+  workspaceId String
+  parentId    String?
+  title       String    @default("Untitled")
+  icon        String?
+  coverUrl    String?
+  isPublic    Boolean   @default(false)
+  publicToken String?   @unique
+  position    Int       @default(0)
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent    Page?         @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Page[]        @relation("PageHierarchy")
+  createdBy User          @relation(fields: [createdById], references: [id])
+  blocks    Block[]
+  comments  Comment[]
+  versions  PageVersion[]
+  shares    PageShare[]
+
+  @@index([workspaceId])
+  @@index([parentId])
+  @@index([createdById])
+  @@map("pages")
+}
+
+// ============== Blocks ==============
+model Block {
+  id        String   @id @default(cuid())
+  pageId    String
+  parentId  String?
+  type      String
+  content   Json     @default("{}")
+  position  Int      @default(0)
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  page     Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  parent   Block?    @relation("BlockHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children Block[]   @relation("BlockHierarchy")
+  author   User      @relation(fields: [createdBy], references: [id])
+  comments Comment[]
+
+  @@index([pageId])
+  @@index([parentId])
+  @@map("blocks")
+}
+
+// ============== Comments ==============
+model Comment {
+  id         String    @id @default(cuid())
+  pageId     String
+  blockId    String?
+  parentId   String?
+  content    String
+  resolved   Boolean   @default(false)
+  resolvedAt DateTime?
+  authorId   String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  page    Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  block   Block?    @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+  author  User      @relation(fields: [authorId], references: [id])
+
+  @@index([pageId])
+  @@index([blockId])
+  @@map("comments")
+}
+
+// ============== Version History ==============
+model PageVersion {
+  id        String   @id @default(cuid())
+  pageId    String
+  title     String
+  snapshot  Json
+  createdAt DateTime @default(now())
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+  @@map("page_versions")
+}
+
+// ============== Page Sharing ==============
+model PageShare {
+  id        String   @id @default(cuid())
+  pageId    String
+  email     String?
+  userId    String?
+  role      Role     @default(VIEWER)
+  createdAt DateTime @default(now())
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, email])
+  @@unique([pageId, userId])
+  @@map("page_shares")
+}
+
+// ============== File Uploads ==============
+model FileUpload {
+  id           String   @id @default(cuid())
+  originalName String
+  fileName     String
+  mimeType     String
+  size         Int
+  url          String
+  uploadedBy   String
+  createdAt    DateTime @default(now())
+
+  @@map("file_uploads")
+}

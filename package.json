@@ -1,0 +1,26 @@
+{
+    "name": "notion-lite",
+    "version": "1.0.0",
+    "private": true,
+    "description": "A real-time collaborative notes application",
+    "scripts": {
+        "dev": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
+        "dev:client": "cd client && npm run dev",
+        "dev:server": "cd server && npm run start:dev",
+        "build": "npm run build:client && npm run build:server",
+        "build:client": "cd client && npm run build",
+        "build:server": "cd server && npm run build",
+        "install:all": "npm install && cd client && npm install && cd ../server && npm install",
+        "lint": "npm run lint:client && npm run lint:server",
+        "lint:client": "cd client && npm run lint",
+        "lint:server": "cd server && npm run lint",
+        "docker:up": "docker-compose up -d",
+        "docker:down": "docker-compose down",
+        "prisma:generate": "cd server && npm run prisma:generate",
+        "prisma:migrate": "cd server && npm run prisma:migrate",
+        "prisma:studio": "cd server && npm run prisma:studio"
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.2"
+    }
+}
