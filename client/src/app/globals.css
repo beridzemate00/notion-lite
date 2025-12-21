@@ -670,3 +670,41 @@ body {
     gap: 8px;
     margin-top: 8px;
 }
+
+/* Context Menu */
+.context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    color: var(--color-text-primary);
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color var(--transition-fast);
+}
+
+.context-menu-item:hover {
+    background-color: var(--color-bg-hover);
+}
+
+.context-menu-item.danger {
+    color: var(--color-error);
+}
+
+.context-menu-item.danger:hover {
+    background-color: rgba(224, 62, 62, 0.1);
+}
+
+/* Page Tree Actions (three-dot menu) */
+.page-tree-item:hover .page-tree-actions {
+    opacity: 1 !important;
+}
+
+.page-tree-actions:hover {
+    background-color: var(--color-bg-active) !important;
+    border-radius: var(--radius-sm);
+}

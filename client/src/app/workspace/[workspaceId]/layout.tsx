@@ -1,38 +1,146 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useCurrentUser, useLogout } from '@/hooks/use-auth';
 import { useWorkspace } from '@/hooks/use-workspaces';
-import { usePages, useCreatePage } from '@/hooks/use-pages';
+import { usePages, useCreatePage, useDeletePage, useUpdatePage } from '@/hooks/use-pages';
 import { useWorkspaceStore, Page } from '@/stores/workspace-store';
 import {
     Plus, ChevronDown, ChevronRight, Settings,
-    Search, LogOut, File
+    Search, LogOut, File, MoreHorizontal, Trash2,
+    Edit3, Copy, FolderPlus
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
+interface ContextMenuProps {
+    x: number;
+    y: number;
+    page: Page;
+    onClose: () => void;
+    onRename: () => void;
+    onDelete: () => void;
+    onCreateSubpage: () => void;
+    onDuplicate: () => void;
+}
+
+function ContextMenu({ x, y, onClose, onRename, onDelete, onCreateSubpage, onDuplicate }: ContextMenuProps) {
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+                onClose();
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [onClose]);
+
+    return (
+        <div
+            ref={menuRef}
+            style={{
+                position: 'fixed',
+                top: y,
+                left: x,
+                backgroundColor: 'var(--color-bg-primary)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                boxShadow: 'var(--shadow-lg)',
+                zIndex: 1000,
+                minWidth: '180px',
+                padding: '4px 0',
+            }}
+        >
+            <button
+                className="context-menu-item"
+                onClick={() => { onRename(); onClose(); }}
+            >
+                <Edit3 size={14} />
+                <span>Rename</span>
+            </button>
+            <button
+                className="context-menu-item"
+                onClick={() => { onCreateSubpage(); onClose(); }}
+            >
+                <FolderPlus size={14} />
+                <span>Create subpage</span>
+            </button>
+            <button
+                className="context-menu-item"
+                onClick={() => { onDuplicate(); onClose(); }}
+            >
+                <Copy size={14} />
+                <span>Duplicate</span>
+            </button>
+            <div style={{ borderTop: '1px solid var(--color-border)', margin: '4px 0' }} />
+            <button
+                className="context-menu-item danger"
+                onClick={() => { onDelete(); onClose(); }}
+            >
+                <Trash2 size={14} />
+                <span>Delete</span>
+            </button>
+        </div>
+    );
+}
 
 interface PageTreeProps {
     page: Page;
     level?: number;
     currentPageId?: string;
+    workspaceId: string;
+    onContextMenu: (e: React.MouseEvent, page: Page) => void;
 }
 
-function PageTreeItem({ page, level = 0, currentPageId }: PageTreeProps) {
+function PageTreeItem({ page, level = 0, currentPageId, workspaceId, onContextMenu }: PageTreeProps) {
     const router = useRouter();
-    const params = useParams();
     const [expanded, setExpanded] = useState(true);
+    const [isEditing, setIsEditing] = useState(false);
+    const [editTitle, setEditTitle] = useState(page.title || 'Untitled');
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const { mutate: updatePage } = useUpdatePage();
+
     const hasChildren = page.children && page.children.length > 0;
     const isActive = currentPageId === page.id;
+
+    useEffect(() => {
+        if (isEditing && inputRef.current) {
+            inputRef.current.focus();
+            inputRef.current.select();
+        }
+    }, [isEditing]);
+
+    const handleRename = () => {
+        if (editTitle.trim() && editTitle !== page.title) {
+            updatePage({ id: page.id, title: editTitle.trim() });
+        }
+        setIsEditing(false);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter') {
+            handleRename();
+        } else if (e.key === 'Escape') {
+            setEditTitle(page.title || 'Untitled');
+            setIsEditing(false);
+        }
+    };
 
     return (
         <div>
             <div
                 className={`page-tree-item ${isActive ? 'active' : ''}`}
                 style={{ paddingLeft: `${12 + level * 16}px` }}
-                onClick={() => router.push(`/workspace/${params.workspaceId}/page/${page.id}`)}
+                onClick={() => !isEditing && router.push(`/workspace/${workspaceId}/page/${page.id}`)}
+                onContextMenu={(e) => onContextMenu(e, page)}
+                onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setIsEditing(true);
+                }}
             >
                 {hasChildren ? (
                     <button
@@ -46,7 +154,8 @@ function PageTreeItem({ page, level = 0, currentPageId }: PageTreeProps) {
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
-                            padding: '2px'
+                            padding: '2px',
+                            color: 'inherit'
                         }}
                     >
                         {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -55,7 +164,49 @@ function PageTreeItem({ page, level = 0, currentPageId }: PageTreeProps) {
                     <div style={{ width: '18px' }} />
                 )}
                 <span className="icon">{page.icon || '📄'}</span>
-                <span className="title">{page.title || 'Untitled'}</span>
+                {isEditing ? (
+                    <input
+                        ref={inputRef}
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        onBlur={handleRename}
+                        onKeyDown={handleKeyDown}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            flex: 1,
+                            padding: '2px 4px',
+                            fontSize: '13px',
+                            border: '1px solid var(--color-accent)',
+                            borderRadius: 'var(--radius-sm)',
+                            outline: 'none',
+                            backgroundColor: 'var(--color-bg-primary)',
+                            color: 'var(--color-text-primary)'
+                        }}
+                    />
+                ) : (
+                    <span className="title">{page.title || 'Untitled'}</span>
+                )}
+                <button
+                    className="page-tree-actions"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onContextMenu(e, page);
+                    }}
+                    style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: '2px',
+                        opacity: 0,
+                        transition: 'opacity 0.15s',
+                        color: 'var(--color-text-tertiary)'
+                    }}
+                >
+                    <MoreHorizontal size={14} />
+                </button>
             </div>
             {hasChildren && expanded && (
                 <div>
@@ -65,6 +216,8 @@ function PageTreeItem({ page, level = 0, currentPageId }: PageTreeProps) {
                             page={child}
                             level={level + 1}
                             currentPageId={currentPageId}
+                            workspaceId={workspaceId}
+                            onContextMenu={onContextMenu}
                         />
                     ))}
                 </div>
@@ -86,8 +239,11 @@ export default function WorkspaceLayout({
     const { data: workspace } = useWorkspace(workspaceId);
     const { data: pages } = usePages(workspaceId);
     const { mutate: createPage } = useCreatePage();
+    const { mutate: deletePage } = useDeletePage();
     const { mutate: logout } = useLogout();
     const { sidebarOpen, currentPage } = useWorkspaceStore();
+
+    const [contextMenu, setContextMenu] = useState<{ x: number; y: number; page: Page } | null>(null);
 
     useEffect(() => {
         if (!userLoading && !user) {
@@ -106,6 +262,40 @@ export default function WorkspaceLayout({
         );
     };
 
+    const handleContextMenu = (e: React.MouseEvent, page: Page) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setContextMenu({ x: e.clientX, y: e.clientY, page });
+    };
+
+    const handleCreateSubpage = (parentId: string) => {
+        createPage(
+            { workspaceId, parentId },
+            {
+                onSuccess: (page) => {
+                    router.push(`/workspace/${workspaceId}/page/${page.id}`);
+                },
+            }
+        );
+    };
+
+    const handleDeletePage = (pageId: string) => {
+        if (confirm('Are you sure you want to delete this page?')) {
+            deletePage(pageId, {
+                onSuccess: () => {
+                    if (currentPage?.id === pageId) {
+                        router.push(`/workspace/${workspaceId}`);
+                    }
+                },
+            });
+        }
+    };
+
+    const handleDuplicate = () => {
+        // TODO: Implement duplicate using useDuplicatePage hook
+        alert('Duplicate feature coming soon!');
+    };
+
     if (userLoading) {
         return (
             <div style={{
@@ -121,6 +311,23 @@ export default function WorkspaceLayout({
 
     return (
         <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+            {/* Context Menu */}
+            {contextMenu && (
+                <ContextMenu
+                    x={contextMenu.x}
+                    y={contextMenu.y}
+                    page={contextMenu.page}
+                    onClose={() => setContextMenu(null)}
+                    onRename={() => {
+                        // Double-click on the page title to rename inline
+                        alert('Double-click on the page title in the sidebar to rename');
+                    }}
+                    onDelete={() => handleDeletePage(contextMenu.page.id)}
+                    onCreateSubpage={() => handleCreateSubpage(contextMenu.page.id)}
+                    onDuplicate={handleDuplicate}
+                />
+            )}
+
             {/* Sidebar */}
             {sidebarOpen && (
                 <div className="sidebar">
@@ -201,6 +408,7 @@ export default function WorkspaceLayout({
                                 className="btn btn-ghost"
                                 style={{ padding: '2px' }}
                                 onClick={handleNewPage}
+                                title="New page"
                             >
                                 <Plus size={14} />
                             </button>
@@ -212,6 +420,8 @@ export default function WorkspaceLayout({
                                 key={page.id}
                                 page={page}
                                 currentPageId={currentPage?.id}
+                                workspaceId={workspaceId}
+                                onContextMenu={handleContextMenu}
                             />
                         ))}
 
