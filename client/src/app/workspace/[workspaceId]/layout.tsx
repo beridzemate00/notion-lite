@@ -9,7 +9,7 @@ import { useWorkspaceStore, Page } from '@/stores/workspace-store';
 import {
     Plus, ChevronDown, ChevronRight, Settings,
     Search, LogOut, File, MoreHorizontal, Trash2,
-    Edit3, Copy, FolderPlus
+    Edit3, Copy, FolderPlus, X, Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -34,55 +34,136 @@ function ContextMenu({ x, y, onClose, onRename, onDelete, onCreateSubpage, onDup
                 onClose();
             }
         };
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
     }, [onClose]);
+
+    // Adjust position if menu would go off screen
+    const adjustedX = Math.min(x, window.innerWidth - 200);
+    const adjustedY = Math.min(y, window.innerHeight - 200);
 
     return (
         <div
             ref={menuRef}
+            className="animate-fadeIn"
             style={{
                 position: 'fixed',
-                top: y,
-                left: x,
+                top: adjustedY,
+                left: adjustedX,
                 backgroundColor: 'var(--color-bg-primary)',
                 border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                boxShadow: 'var(--shadow-lg)',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-xl)',
                 zIndex: 1000,
-                minWidth: '180px',
-                padding: '4px 0',
+                minWidth: '200px',
+                padding: '6px',
+                backdropFilter: 'blur(var(--blur-md))',
             }}
         >
             <button
                 className="context-menu-item"
                 onClick={() => { onRename(); onClose(); }}
             >
-                <Edit3 size={14} />
+                <Edit3 size={15} />
                 <span>Rename</span>
             </button>
             <button
                 className="context-menu-item"
                 onClick={() => { onCreateSubpage(); onClose(); }}
             >
-                <FolderPlus size={14} />
+                <FolderPlus size={15} />
                 <span>Create subpage</span>
             </button>
             <button
                 className="context-menu-item"
                 onClick={() => { onDuplicate(); onClose(); }}
             >
-                <Copy size={14} />
+                <Copy size={15} />
                 <span>Duplicate</span>
             </button>
-            <div style={{ borderTop: '1px solid var(--color-border)', margin: '4px 0' }} />
+            <div className="divider" />
             <button
                 className="context-menu-item danger"
                 onClick={() => { onDelete(); onClose(); }}
             >
-                <Trash2 size={14} />
+                <Trash2 size={15} />
                 <span>Delete</span>
             </button>
+        </div>
+    );
+}
+
+// Delete Confirmation Modal
+function DeleteModal({
+    pageName,
+    onConfirm,
+    onCancel
+}: {
+    pageName: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+}) {
+    return (
+        <div className="modal-overlay" onClick={onCancel}>
+            <div
+                className="modal-content animate-fadeIn"
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxWidth: '400px' }}
+            >
+                <div style={{ padding: '24px' }}>
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '48px',
+                        height: '48px',
+                        borderRadius: 'var(--radius-full)',
+                        backgroundColor: 'var(--color-error-bg)',
+                        margin: '0 auto 16px'
+                    }}>
+                        <Trash2 size={24} style={{ color: 'var(--color-error)' }} />
+                    </div>
+                    <h3 style={{
+                        fontSize: '18px',
+                        fontWeight: 600,
+                        textAlign: 'center',
+                        marginBottom: '8px'
+                    }}>
+                        Delete page?
+                    </h3>
+                    <p style={{
+                        textAlign: 'center',
+                        color: 'var(--color-text-secondary)',
+                        fontSize: '14px',
+                        marginBottom: '24px'
+                    }}>
+                        &quot;{pageName}&quot; will be permanently deleted. This action cannot be undone.
+                    </p>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                        <button
+                            className="btn btn-secondary"
+                            onClick={onCancel}
+                            style={{ flex: 1 }}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            className="btn btn-danger"
+                            onClick={onConfirm}
+                            style={{ flex: 1 }}
+                        >
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     );
 }
@@ -131,7 +212,7 @@ function PageTreeItem({ page, level = 0, currentPageId, workspaceId, onContextMe
     };
 
     return (
-        <div>
+        <div className="animate-fadeIn" style={{ animationDelay: `${level * 30}ms` }}>
             <div
                 className={`page-tree-item ${isActive ? 'active' : ''}`}
                 style={{ paddingLeft: `${12 + level * 16}px` }}
@@ -154,16 +235,30 @@ function PageTreeItem({ page, level = 0, currentPageId, workspaceId, onContextMe
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
-                            padding: '2px',
-                            color: 'inherit'
+                            padding: '4px',
+                            borderRadius: 'var(--radius-sm)',
+                            color: 'inherit',
+                            transition: 'all var(--transition-fast)'
                         }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--color-bg-hover)'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                     >
-                        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        <span style={{
+                            transition: 'transform var(--transition-fast)',
+                            transform: expanded ? 'rotate(0deg)' : 'rotate(-90deg)'
+                        }}>
+                            <ChevronDown size={14} />
+                        </span>
                     </button>
                 ) : (
-                    <div style={{ width: '18px' }} />
+                    <div style={{ width: '22px' }} />
                 )}
-                <span className="icon">{page.icon || '📄'}</span>
+                <span className="icon" style={{
+                    transition: 'transform var(--transition-fast)',
+                    display: 'inline-block'
+                }}>
+                    {page.icon || '📄'}
+                </span>
                 {isEditing ? (
                     <input
                         ref={inputRef}
@@ -175,41 +270,39 @@ function PageTreeItem({ page, level = 0, currentPageId, workspaceId, onContextMe
                         onClick={(e) => e.stopPropagation()}
                         style={{
                             flex: 1,
-                            padding: '2px 4px',
+                            padding: '4px 8px',
                             fontSize: '13px',
-                            border: '1px solid var(--color-accent)',
-                            borderRadius: 'var(--radius-sm)',
+                            border: '2px solid var(--color-accent)',
+                            borderRadius: 'var(--radius-md)',
                             outline: 'none',
                             backgroundColor: 'var(--color-bg-primary)',
-                            color: 'var(--color-text-primary)'
+                            color: 'var(--color-text-primary)',
+                            boxShadow: '0 0 0 3px var(--color-accent-bg)'
                         }}
                     />
                 ) : (
                     <span className="title">{page.title || 'Untitled'}</span>
                 )}
                 <button
-                    className="page-tree-actions"
+                    className="page-tree-actions icon-btn"
                     onClick={(e) => {
                         e.stopPropagation();
                         onContextMenu(e, page);
                     }}
                     style={{
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        padding: '2px',
+                        width: '24px',
+                        height: '24px',
                         opacity: 0,
-                        transition: 'opacity 0.15s',
-                        color: 'var(--color-text-tertiary)'
                     }}
                 >
                     <MoreHorizontal size={14} />
                 </button>
             </div>
             {hasChildren && expanded && (
-                <div>
+                <div style={{
+                    overflow: 'hidden',
+                    animation: 'slideDown var(--transition-fast) ease-out'
+                }}>
                     {page.children?.map((child: Page) => (
                         <PageTreeItem
                             key={child.id}
@@ -238,12 +331,14 @@ export default function WorkspaceLayout({
     const { data: user, isLoading: userLoading } = useCurrentUser();
     const { data: workspace } = useWorkspace(workspaceId);
     const { data: pages } = usePages(workspaceId);
-    const { mutate: createPage } = useCreatePage();
+    const { mutate: createPage, isPending: creatingPage } = useCreatePage();
     const { mutate: deletePage } = useDeletePage();
     const { mutate: logout } = useLogout();
     const { sidebarOpen, currentPage } = useWorkspaceStore();
 
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; page: Page } | null>(null);
+    const [deleteModal, setDeleteModal] = useState<{ page: Page } | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
         if (!userLoading && !user) {
@@ -279,15 +374,20 @@ export default function WorkspaceLayout({
         );
     };
 
-    const handleDeletePage = (pageId: string) => {
-        if (confirm('Are you sure you want to delete this page?')) {
-            deletePage(pageId, {
+    const handleDeletePage = (page: Page) => {
+        setDeleteModal({ page });
+    };
+
+    const confirmDelete = () => {
+        if (deleteModal) {
+            deletePage(deleteModal.page.id, {
                 onSuccess: () => {
-                    if (currentPage?.id === pageId) {
+                    if (currentPage?.id === deleteModal.page.id) {
                         router.push(`/workspace/${workspaceId}`);
                     }
                 },
             });
+            setDeleteModal(null);
         }
     };
 
@@ -296,15 +396,27 @@ export default function WorkspaceLayout({
         alert('Duplicate feature coming soon!');
     };
 
+    // Filter pages based on search
+    const filteredPages = pages?.filter(page =>
+        page.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        searchQuery === ''
+    );
+
     if (userLoading) {
         return (
             <div style={{
                 minHeight: '100vh',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                background: 'var(--gradient-subtle)'
             }}>
-                <div className="spinner" />
+                <div style={{ textAlign: 'center' }}>
+                    <div className="spinner spinner-lg" style={{ margin: '0 auto 16px' }} />
+                    <p style={{ color: 'var(--color-text-tertiary)', fontSize: '14px' }}>
+                        Loading workspace...
+                    </p>
+                </div>
             </div>
         );
     }
@@ -319,18 +431,26 @@ export default function WorkspaceLayout({
                     page={contextMenu.page}
                     onClose={() => setContextMenu(null)}
                     onRename={() => {
-                        // Double-click on the page title to rename inline
                         alert('Double-click on the page title in the sidebar to rename');
                     }}
-                    onDelete={() => handleDeletePage(contextMenu.page.id)}
+                    onDelete={() => handleDeletePage(contextMenu.page)}
                     onCreateSubpage={() => handleCreateSubpage(contextMenu.page.id)}
                     onDuplicate={handleDuplicate}
                 />
             )}
 
+            {/* Delete Confirmation Modal */}
+            {deleteModal && (
+                <DeleteModal
+                    pageName={deleteModal.page.title || 'Untitled'}
+                    onConfirm={confirmDelete}
+                    onCancel={() => setDeleteModal(null)}
+                />
+            )}
+
             {/* Sidebar */}
             {sidebarOpen && (
-                <div className="sidebar">
+                <div className="sidebar animate-slideInLeft">
                     {/* Workspace header */}
                     <div className="sidebar-header">
                         <div style={{
@@ -340,19 +460,32 @@ export default function WorkspaceLayout({
                         }}>
                             <Link
                                 href="/dashboard"
+                                className="hover-scale"
                                 style={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: '8px',
+                                    gap: '10px',
                                     textDecoration: 'none',
                                     color: 'inherit'
                                 }}
                             >
-                                <span style={{ fontSize: '18px' }}>{workspace?.icon || '📁'}</span>
+                                <div style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: 'var(--radius-md)',
+                                    background: 'var(--gradient-accent)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '16px',
+                                    boxShadow: 'var(--shadow-sm)'
+                                }}>
+                                    {workspace?.icon || '📁'}
+                                </div>
                                 <span style={{
                                     fontWeight: 600,
                                     fontSize: '14px',
-                                    maxWidth: '150px',
+                                    maxWidth: '140px',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
                                     whiteSpace: 'nowrap'
@@ -361,9 +494,9 @@ export default function WorkspaceLayout({
                                 </span>
                             </Link>
                             <button
-                                className="btn btn-ghost"
-                                style={{ padding: '4px' }}
+                                className="icon-btn"
                                 onClick={() => {/* settings */ }}
+                                title="Settings"
                             >
                                 <Settings size={16} />
                             </button>
@@ -371,23 +504,30 @@ export default function WorkspaceLayout({
                     </div>
 
                     {/* Search */}
-                    <div style={{ padding: '8px 8px 0' }}>
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 12px',
-                            backgroundColor: 'var(--color-bg-tertiary)',
-                            borderRadius: 'var(--radius-md)',
-                            cursor: 'pointer'
-                        }}>
-                            <Search size={14} style={{ color: 'var(--color-text-tertiary)' }} />
-                            <span style={{
-                                color: 'var(--color-text-tertiary)',
-                                fontSize: '13px'
-                            }}>
-                                Search
-                            </span>
+                    <div style={{ padding: '12px 12px 0' }}>
+                        <div className="search-box">
+                            <Search size={16} />
+                            <input
+                                type="text"
+                                placeholder="Search pages..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                            {searchQuery && (
+                                <button
+                                    onClick={() => setSearchQuery('')}
+                                    style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        padding: '2px',
+                                        display: 'flex',
+                                        color: 'var(--color-text-tertiary)'
+                                    }}
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -397,25 +537,31 @@ export default function WorkspaceLayout({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '12px 12px 8px',
-                            fontSize: '12px',
-                            fontWeight: 500,
+                            padding: '16px 12px 10px',
+                            fontSize: '11px',
+                            fontWeight: 600,
                             color: 'var(--color-text-tertiary)',
-                            textTransform: 'uppercase'
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px'
                         }}>
-                            Pages
+                            <span>Pages</span>
                             <button
-                                className="btn btn-ghost"
-                                style={{ padding: '2px' }}
+                                className="icon-btn"
+                                style={{ width: '24px', height: '24px' }}
                                 onClick={handleNewPage}
                                 title="New page"
+                                disabled={creatingPage}
                             >
-                                <Plus size={14} />
+                                {creatingPage ? (
+                                    <div className="spinner spinner-sm" />
+                                ) : (
+                                    <Plus size={14} />
+                                )}
                             </button>
                         </div>
 
                         {/* Page tree */}
-                        {pages?.map((page) => (
+                        {filteredPages?.map((page) => (
                             <PageTreeItem
                                 key={page.id}
                                 page={page}
@@ -425,23 +571,44 @@ export default function WorkspaceLayout({
                             />
                         ))}
 
+                        {/* Empty state */}
                         {(!pages || pages.length === 0) && (
-                            <div style={{
-                                padding: '24px 12px',
-                                textAlign: 'center',
-                                color: 'var(--color-text-tertiary)',
-                                fontSize: '13px'
-                            }}>
-                                <File size={32} style={{ marginBottom: '8px', opacity: 0.5 }} />
-                                <p>No pages yet</p>
+                            <div className="empty-state" style={{ padding: '32px 16px' }}>
+                                <div style={{
+                                    width: '56px',
+                                    height: '56px',
+                                    borderRadius: 'var(--radius-full)',
+                                    background: 'var(--gradient-subtle)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    marginBottom: '16px'
+                                }}>
+                                    <File size={24} style={{ color: 'var(--color-text-tertiary)' }} />
+                                </div>
+                                <p className="empty-state-title" style={{ fontSize: '14px' }}>No pages yet</p>
+                                <p className="empty-state-description" style={{ fontSize: '13px', marginBottom: '16px' }}>
+                                    Create your first page to get started
+                                </p>
                                 <button
-                                    className="btn btn-ghost"
-                                    style={{ marginTop: '8px' }}
+                                    className="btn btn-primary"
+                                    style={{ fontSize: '13px', padding: '8px 16px' }}
                                     onClick={handleNewPage}
+                                    disabled={creatingPage}
                                 >
-                                    <Plus size={14} />
-                                    Add a page
+                                    <Sparkles size={14} />
+                                    {creatingPage ? 'Creating...' : 'Create page'}
                                 </button>
+                            </div>
+                        )}
+
+                        {/* No search results */}
+                        {searchQuery && filteredPages?.length === 0 && pages && pages.length > 0 && (
+                            <div className="empty-state" style={{ padding: '24px 16px' }}>
+                                <Search size={24} style={{ color: 'var(--color-text-tertiary)', marginBottom: '12px' }} />
+                                <p style={{ fontSize: '13px', color: 'var(--color-text-tertiary)' }}>
+                                    No pages found for &quot;{searchQuery}&quot;
+                                </p>
                             </div>
                         )}
                     </div>
@@ -453,30 +620,47 @@ export default function WorkspaceLayout({
                             alignItems: 'center',
                             justifyContent: 'space-between'
                         }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 <div className="avatar avatar-sm">
                                     {user?.avatarUrl ? (
-                                        <Image src={user.avatarUrl} alt={user.name} width={24} height={24} style={{ borderRadius: '50%' }} />
+                                        <Image
+                                            src={user.avatarUrl}
+                                            alt={user.name}
+                                            width={28}
+                                            height={28}
+                                            style={{ borderRadius: '50%' }}
+                                        />
                                     ) : (
                                         user?.name?.charAt(0).toUpperCase()
                                     )}
                                 </div>
-                                <span style={{
-                                    fontSize: '13px',
-                                    maxWidth: '120px',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap'
-                                }}>
-                                    {user?.name}
-                                </span>
+                                <div>
+                                    <span style={{
+                                        fontSize: '13px',
+                                        fontWeight: 500,
+                                        display: 'block',
+                                        maxWidth: '130px',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap'
+                                    }}>
+                                        {user?.name}
+                                    </span>
+                                    <span style={{
+                                        fontSize: '11px',
+                                        color: 'var(--color-text-tertiary)',
+                                        display: 'block'
+                                    }}>
+                                        {user?.email?.split('@')[0]}
+                                    </span>
+                                </div>
                             </div>
                             <button
-                                className="btn btn-ghost"
-                                style={{ padding: '4px' }}
+                                className="icon-btn"
                                 onClick={() => logout()}
+                                title="Log out"
                             >
-                                <LogOut size={14} />
+                                <LogOut size={16} />
                             </button>
                         </div>
                     </div>
@@ -484,7 +668,11 @@ export default function WorkspaceLayout({
             )}
 
             {/* Main content */}
-            <div style={{ flex: 1, overflow: 'auto' }}>
+            <div style={{
+                flex: 1,
+                overflow: 'auto',
+                background: 'var(--color-bg-primary)'
+            }}>
                 {children}
             </div>
         </div>
